@@ -1,0 +1,41 @@
+name: partner-exports
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    permissions: { id-token: write, contents: read, pull-requests: write }
+    defaults:
+      run:
+        working-directory: infra/partner-exports
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.TERRAFORM_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.TERRAFORM_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.TERRAFORM_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+          terraform_version: "1.13.5"
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -out=tfplan
+      - id: check
+        uses: spokeops/spokeops-action@v1
+        with:
+          command: terraform-check
+          workspace: ${{ vars.SPOKEOPS_WORKSPACE }}
+          plan-file: infra/partner-exports/tfplan
+          folder: infra/partner-exports
+          environment: prod
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SPOKEOPS_CLIENT_ID: ${{ vars.SPOKEOPS_PLAN_CLIENT_ID }}
+          SPOKEOPS_TENANT_ID: ${{ vars.SPOKEOPS_TENANT_ID }}
+          SPOKEOPS_IDENTITY: ${{ vars.SPOKEOPS_PLAN_IDENTITY }}
+      - if: steps.check.outputs.passed == 'true' && github.event_name != 'pull_request'
+        run: terraform apply -input=false tfplan

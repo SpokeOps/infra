@@ -1,0 +1,12 @@
+# The nightly exports partners read.
+resource "azurerm_storage_account" "exports" {
+  name                            = "sthalbreckpartners"
+  resource_group_name             = azurerm_resource_group.exports.name
+  location                        = azurerm_resource_group.exports.location
+  account_tier                    = "Standard"
+  account_replication_type        = "ZRS"
+  min_tls_version                 = "TLS1_2"
+  allow_nested_items_to_be_public = false
+  public_network_access_enabled   = false
+  tags                            = local.tags
+}
